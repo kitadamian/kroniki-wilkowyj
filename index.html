@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="pl" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kroniki Wilkowyj: Walka o Gminę</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            // Ciepła, wiejska paleta dla trybu jasnego
+            wilk: {
+              bg: '#f7f2e7',
+              card: '#fffdf8',
+              terracotta: '#c85a32',
+              forest: '#2e6f40',
+              sky: '#3b82b6',
+              amber: '#d99b26',
+              wood: '#5c4033',
+              // Przytulna nocna wieś dla trybu ciemnego
+              nightBg: '#0f172a',
+              nightCard: '#1e293b',
+              nightAccent: '#f59e0b',
+              nightBorder: '#334155',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          boxShadow: {
+            'card': '0 10px 25px -5px rgba(92, 64, 51, 0.12), 0 8px 10px -6px rgba(92, 64, 51, 0.08)',
+            'card-dark': '0 10px 30px -5px rgba(0, 0, 0, 0.45)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Płynne animacje i zabezpieczenie przed poziomym przewijaniem */
+    html, body {
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    @keyframes cardEnter {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes statPulseUp {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.12); color: #16a34a; }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes statPulseDown {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.12); color: #dc2626; }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes floatBadge {
+      0% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -28px); }
+    }
+
+    .animate-card-enter {
+      animation: cardEnter 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .pulse-up {
+      animation: statPulseUp 0.45s ease;
+    }
+
+    .pulse-down {
+      animation: statPulseDown 0.45s ease;
+    }
+
+    .floating-delta {
+      position: absolute;
+      left: 50%;
+      top: -6px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      pointer-events: none;
+      animation: floatBadge 0.9s ease-out forwards;
+      z-index: 20;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    }
+
+    /* Przyjazny scrollbar dla dziennika */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(120, 113, 108, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-wilk-bg text-stone-800 dark:bg-wilk-nightBg dark:text-slate-100 transition-colors duration-300 selection:bg-wilk-terracotta selection:text-white">
+
+  <!-- GÓRNY PASEK NAWIGACJI -->
+  <header class="sticky top-0 z-30 bg-wilk-card/90 dark:bg-wilk-nightCard/90 backdrop-blur-md border-b border-stone-200 dark:border-wilk-nightBorder">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <!-- Logo / Tytuł -->
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-2xl shrink-0" aria-hidden="true">🏡</span>
+        <div class="leading-tight truncate">
+          <h1 class="font-extrabold text-sm sm:text-base text-wilk-wood dark:text-wilk-nightAccent truncate">
+            Kroniki Wilkowyj
+          </h1>
+          <p class="text-[11px] text-stone-500 dark:text-slate-400 truncate">
+            Walka o Gminę
+          </p>
+        </div>
+      </div>
+
+      <!-- Kontrolki (Muzyka, Motyw, O grze) -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Przycisk Muzyki (Web Audio API) -->
+        <button id="btn-music" type="button" aria-label="Włącz lub wyłącz muzykę"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-stone-700 dark:text-slate-200 border border-stone-200 dark:border-slate-600 transition active:scale-95">
+          <span id="music-icon">🔇</span>
+          <span class="hidden sm:inline" id="music-label">Muzyka</span>
+        </button>
+
+        <!-- Przycisk Motywu (Dark/Light) -->
+        <button id="btn-theme" type="button" aria-label="Przełącz tryb ciemny i jasny"
+          class="px-3 py-2 rounded-xl text-sm bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-stone-200 dark:border-slate-600 transition active:scale-95">
+          <span id="theme-icon">🌙</span>
+        </button>
+
+        <!-- Przycisk O grze / Autor -->
+        <button id="btn-about" type="button" aria-label="Informacje o grze i autorze"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-wilk-terracotta/10 hover:bg-wilk-terracotta/20 text-wilk-terracotta dark:bg-wilk-nightAccent/15 dark:hover:bg-wilk-nightAccent/25 dark:text-wilk-nightAccent border border-wilk-terracotta/20 dark:border-wilk-nightAccent/30 transition active:scale-95">
+          ℹ️ <span class="hidden sm:inline">O grze</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- GŁÓWNA ZAWARTOŚĆ -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-5 flex flex-col gap-5">
+
+    <!-- 1. EKRAN STARTOWY -->
+    <section id="screen-start" class="flex-1 flex flex-col justify-center items-center text-center py-4 sm:py-8">
+      <div class="w-full bg-wilk-card dark:bg-wilk-nightCard rounded-3xl p-6 sm:p-8 shadow-card dark:shadow-card-dark border border-stone-200/80 dark:border-wilk-nightBorder animate-card-enter">
+        <!-- Ilustracja SVG Wilkowyj (Ławeczka i kościółek) -->
+        <div class="mx-auto mb-5 w-full max-w-[260px] h-28 flex items-center justify-center rounded-2xl bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100 dark:from-slate-800 dark:via-slate-900 dark:to-emerald-950/60 border border-sky-200/60 dark:border-slate-700 overflow-hidden">
+          <svg viewBox="0 0 260 110" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <!-- Słońce / Księżyc -->
+            <circle cx="215" cy="28" r="15" class="fill-amber-400 dark:fill-amber-300" />
+            <!-- Chmurki -->
+            <g class="fill-white/85 dark:fill-slate-600/50">
+              <ellipse cx="60" cy="26" rx="18" ry="8"/>
+              <ellipse cx="74" cy="24" rx="14" ry="7"/>
+            </g>
+            <!-- Wzgórze -->
+            <path d="M0 95 Q130 55 260 95 L260 110 L0 110 Z" class="fill-emerald-600 dark:fill-emerald-900"/>
+            <!-- Wieża kościoła -->
+            <rect x="172" y="38" width="22" height="44" rx="2" class="fill-amber-50 dark:fill-slate-300"/>
+            <polygon points="168,38 183,16 198,38" class="fill-wilk-terracotta dark:fill-amber-700"/>
+            <line x1="183" y1="8" x2="183" y2="17" stroke="#5c4033" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="179" y1="12" x2="187" y2="12" stroke="#5c4033" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Mały sklepik -->
+            <rect x="42" y="54" width="54" height="34" rx="2" class="fill-orange-100 dark:fill-slate-400"/>
+            <polygon points="36,54 69,36 102,54" class="fill-wilk-wood dark:fill-slate-700"/>
+            <rect x="61" y="66" width="16" height="22" class="fill-amber-900/70"/>
+            <!-- Kultowa ławeczka -->
+            <rect x="108" y="75" width="44" height="6" rx="2" class="fill-amber-700 dark:fill-amber-600"/>
+            <rect x="112" y="81" width="5" height="10" class="fill-stone-800"/>
+            <rect x="143" y="81" width="5" height="10" class="fill-stone-800"/>
+          </svg>
+        </div>
+
+        <span class="inline-block px-3 py-1 mb-3 rounded-full text-xs font-bold tracking-wide uppercase bg-wilk-forest/10 text-wilk-forest dark:bg-wilk-nightAccent/20 dark:text-wilk-nightAccent">
+          Gra decyzyjna • 30 dni w gminie
+        </span>
+
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white mb-3">
+          Kroniki Wilkowyj: Walka o Gminę
+        </h2>
+
+        <p class="text-sm sm:text-base text-stone-600 dark:text-slate-300 leading-relaxed max-w-lg mx-auto mb-6">
+          Witaj w Wilkowyjach! Jako nowy lokalny społecznik musisz przetrwać <strong>30 dni</strong>, lawirując między wójtem, proboszczem, ławeczką pod sklepem, budżetem gminy oraz szalonymi pomysłami Amerykanki i Kusego. Uważaj: jeśli któryś wskaźnik spadnie do <strong>0</strong> albo dobije do <strong>100</strong> – mieszkańcy wywiozą Cię na taczkach!
+        </p>
+
+        <!-- Legenda 4 wskaźników -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-7 text-left">
+          <div class="p-3 rounded-2xl bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700">
+            <div class="text-lg mb-1">🪑</div>
+            <div class="text-xs font-bold text-stone-800 dark:text-slate-100">Ławeczka</div>
+            <div class="text-[11px] text-stone-500 dark:text-slate-400">Zaufanie ludu</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700">
+            <div class="text-lg mb-1">💰</div>
+            <div class="text-xs font-bold text-stone-800 dark:text-slate-100">Budżet</div>
+            <div class="text-[11px] text-stone-500 dark:text-slate-400">Finanse gminy</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700">
+            <div class="text-lg mb-1">🏛️</div>
+            <div class="text-xs font-bold text-stone-800 dark:text-slate-100">Wójt</div>
+            <div class="text-[11px] text-stone-500 dark:text-slate-400">Polityka urzędu</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700">
+            <div class="text-lg mb-1">⛪</div>
+            <div class="text-xs font-bold text-stone-800 dark:text-slate-100">Plebania</div>
+            <div class="text-[11px] text-stone-500 dark:text-slate-400">Wsparcie księdza</div>
+          </div>
+        </div>
+
+        <!-- Rekord -->
+        <p id="start-best-score" class="text-xs font-medium text-stone-500 dark:text-slate-400 mb-5">
+          Najlepszy wynik: brak jeszcze zapisanych prób
+        </p>
+
+        <!-- Przyciski akcji -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button id="btn-start" type="button"
+            class="w-full sm:w-auto px-8 py-4 rounded-2xl text-base font-bold text-white bg-wilk-terracotta hover:bg-[#b24d29] dark:bg-wilk-nightAccent dark:hover:bg-amber-400 dark:text-slate-950 shadow-lg shadow-wilk-terracotta/25 dark:shadow-amber-500/20 transition transform active:scale-95">
+            🚀 Rozpocznij grę
+          </button>
+          <button id="btn-start-about" type="button"
+            class="w-full sm:w-auto px-6 py-4 rounded-2xl text-sm font-semibold text-stone-700 dark:text-slate-200 bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-stone-200 dark:border-slate-600 transition active:scale-95">
+            ℹ️ O grze i autorze
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. EKRAN GRY -->
+    <section id="screen-game" class="hidden flex-col gap-4">
+      <!-- Pasek postępu dnia -->
+      <div class="bg-wilk-card dark:bg-wilk-nightCard rounded-2xl p-4 shadow-sm border border-stone-200 dark:border-wilk-nightBorder">
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold mb-2">
+          <span class="text-wilk-wood dark:text-wilk-nightAccent">
+            📅 Dzień <span id="day-current">1</span> / <span id="day-max">30</span>
+          </span>
+          <span class="text-stone-500 dark:text-slate-400 font-medium">
+            Rekord: <span id="game-best-score">0</span> dni
+          </span>
+        </div>
+        <div class="w-full h-2.5 bg-stone-200 dark:bg-slate-700 rounded-full overflow-hidden">
+          <div id="day-progress-bar" class="h-full bg-gradient-to-r from-wilk-forest to-wilk-amber dark:from-amber-600 dark:to-amber-300 rounded-full transition-all duration-500" style="width: 3%;"></div>
+        </div>
+      </div>
+
+      <!-- 4 Wskaźniki (Równowaga Gminy) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+        <!-- Ławeczka -->
+        <div id="stat-box-people" class="relative bg-wilk-card dark:bg-wilk-nightCard rounded-2xl p-3 border border-stone-200 dark:border-wilk-nightBorder shadow-sm transition-all">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base" title="Zaufanie Ludu (Ławka)">🪑</span>
+            <span id="stat-val-people" class="text-sm font-extrabold text-stone-800 dark:text-slate-100">50</span>
+          </div>
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-slate-400 mb-1.5">Ławeczka</div>
+          <div class="w-full h-2 bg-stone-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="stat-bar-people" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 50%;"></div>
+          </div>
+        </div>
+
+        <!-- Budżet -->
+        <div id="stat-box-money" class="relative bg-wilk-card dark:bg-wilk-nightCard rounded-2xl p-3 border border-stone-200 dark:border-wilk-nightBorder shadow-sm transition-all">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base" title="Finanse Gminy (Budżet)">💰</span>
+            <span id="stat-val-money" class="text-sm font-extrabold text-stone-800 dark:text-slate-100">50</span>
+          </div>
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-slate-400 mb-1.5">Budżet</div>
+          <div class="w-full h-2 bg-stone-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="stat-bar-money" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 50%;"></div>
+          </div>
+        </div>
+
+        <!-- Wójt -->
+        <div id="stat-box-mayor" class="relative bg-wilk-card dark:bg-wilk-nightCard rounded-2xl p-3 border border-stone-200 dark:border-wilk-nightBorder shadow-sm transition-all">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base" title="Autorytet u Wójta">🏛️</span>
+            <span id="stat-val-mayor" class="text-sm font-extrabold text-stone-800 dark:text-slate-100">50</span>
+          </div>
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-slate-400 mb-1.5">Wójt</div>
+          <div class="w-full h-2 bg-stone-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="stat-bar-mayor" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 50%;"></div>
+          </div>
+        </div>
+
+        <!-- Plebania -->
+        <div id="stat-box-church" class="relative bg-wilk-card dark:bg-wilk-nightCard rounded-2xl p-3 border border-stone-200 dark:border-wilk-nightBorder shadow-sm transition-all">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-base" title="Przychylność Plebanii">⛪</span>
+            <span id="stat-val-church" class="text-sm font-extrabold text-stone-800 dark:text-slate-100">50</span>
+          </div>
+          <div class="text-[11px] font-semibold text-stone-500 dark:text-slate-400 mb-1.5">Plebania</div>
+          <div class="w-full h-2 bg-stone-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="stat-bar-church" class="h-full bg-purple-500 rounded-full transition-all duration-500" style="width: 50%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Karta wydarzenia -->
+      <article id="event-card" class="bg-wilk-card dark:bg-wilk-nightCard rounded-3xl p-5 sm:p-7 shadow-card dark:shadow-card-dark border border-stone-200/80 dark:border-wilk-nightBorder animate-card-enter">
+        <div class="flex items-start gap-4 mb-4">
+          <div id="event-icon" class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-stone-100 dark:bg-slate-800 flex items-center justify-center text-3xl sm:text-4xl border border-stone-200 dark:border-slate-700 shadow-inner">
+            🪑
+          </div>
+          <div class="flex-1 min-w-0">
+            <span id="event-category" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide bg-wilk-terracotta/10 text-wilk-terracotta dark:bg-wilk-nightAccent/20 dark:text-wilk-nightAccent mb-1.5">
+              Ławeczka
+            </span>
+            <h3 id="event-title" class="text-lg sm:text-xl font-extrabold text-stone-900 dark:text-white leading-snug">
+              Tytuł wydarzenia
+            </h3>
+          </div>
+        </div>
+
+        <p id="event-desc" class="text-sm sm:text-base text-stone-600 dark:text-slate-300 leading-relaxed mb-6">
+          Opis sytuacji w Wilkowyjach...
+        </p>
+
+        <!-- Lista wyborów (generowana dynamicznie) -->
+        <div id="event-choices" class="flex flex-col gap-3"></div>
+      </article>
+
+      <!-- Dziennik ostatnich wydarzeń -->
+      <section class="bg-wilk-card dark:bg-wilk-nightCard rounded-2xl p-4 border border-stone-200 dark:border-wilk-nightBorder shadow-sm">
+        <h4 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400 mb-2.5">
+          📜 Dziennik ostatnich wydarzeń
+        </h4>
+        <ul id="event-log" class="space-y-2 max-h-36 overflow-y-auto custom-scroll text-xs sm:text-sm text-stone-600 dark:text-slate-300 pr-1">
+          <li class="italic text-stone-400 dark:text-slate-500">Tutaj pojawią się Twoje decyzje i plotki z Wilkowyj...</li>
+        </ul>
+      </section>
+    </section>
+
+    <!-- 3. EKRAN ZAKOŃCZENIA (Wygrana / Przegrana) -->
+    <section id="screen-end" class="hidden flex-1 flex-col justify-center items-center text-center py-4">
+      <div class="w-full bg-wilk-card dark:bg-wilk-nightCard rounded-3xl p-6 sm:p-8 shadow-card dark:shadow-card-dark border border-stone-200 dark:border-wilk-nightBorder animate-card-enter">
+        <div id="end-icon" class="text-6xl mb-4">🏆</div>
+        <span id="end-badge" class="inline-block px-3 py-1 mb-3 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+          Koniec kadencji
+        </span>
+        <h2 id="end-rank" class="text-2xl sm:text-3xl font-extrabold text-stone-900 dark:text-white mb-2">
+          Honorowy Bywalec Ławeczki
+        </h2>
+        <p id="end-reason" class="text-sm sm:text-base text-stone-600 dark:text-slate-300 leading-relaxed max-w-md mx-auto mb-6">
+          Podsumowanie Twoich rządów...
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 max-w-xs mx-auto mb-7">
+          <div class="p-3 rounded-2xl bg-stone-50 dark:bg-slate-800 border border-stone-200 dark:border-slate-700">
+            <div class="text-xs text-stone-500 dark:text-slate-400">Przetrwane dni</div>
+            <div id="end-days" class="text-2xl font-extrabold text-wilk-terracotta dark:text-wilk-nightAccent">0</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-stone-50 dark:bg-slate-800 border border-stone-200 dark:border-slate-700">
+            <div class="text-xs text-stone-500 dark:text-slate-400">Twój rekord</div>
+            <div id="end-best" class="text-2xl font-extrabold text-wilk-forest dark:text-emerald-400">0</div>
+          </div>
+        </div>
+
+        <button id="btn-restart" type="button"
+          class="w-full sm:w-auto px-8 py-4 rounded-2xl text-base font-bold text-white bg-wilk-terracotta hover:bg-[#b24d29] dark:bg-wilk-nightAccent dark:hover:bg-amber-400 dark:text-slate-950 shadow-lg transition transform active:scale-95">
+          🔄 Zagraj ponownie
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- STOPKA Z INFORMACJĄ O AUTORZE -->
+  <footer class="mt-auto border-t border-stone-200/80 dark:border-wilk-nightBorder bg-wilk-card/70 dark:bg-wilk-nightCard/70">
+    <div class="max-w-3xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-stone-500 dark:text-slate-400">
+      <p>
+        Autor: <strong class="text-stone-700 dark:text-slate-200">Damian Kita</strong>
+      </p>
+      <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer"
+         class="inline-flex items-center gap-1 font-semibold text-wilk-terracotta hover:underline dark:text-wilk-nightAccent">
+        🔗 https://linktr.ee/kitadamian
+      </a>
+    </div>
+  </footer>
+
+  <!-- MODAL: O GRZE / AUTOR -->
+  <div id="modal-about" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-wilk-card dark:bg-wilk-nightCard rounded-3xl p-6 shadow-2xl border border-stone-200 dark:border-wilk-nightBorder animate-card-enter">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-extrabold text-stone-900 dark:text-white flex items-center gap-2">
+          🏡 O grze
+        </h3>
+        <button id="btn-close-modal" type="button" aria-label="Zamknij okno"
+          class="w-9 h-9 rounded-full bg-stone-100 hover:bg-stone-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-stone-600 dark:text-slate-300 flex items-center justify-center font-bold transition">
+          ✕
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-stone-600 dark:text-slate-300 leading-relaxed">
+        <p>
+          <strong>Kroniki Wilkowyj: Walka o Gminę</strong> to humorystyczna gra decyzyjna inspirowana klimatem polskiej wsi z kultowego serialu „Ranczo”.
+        </p>
+        <p>
+          Twoim zadaniem jest utrzymać równowagę między <strong>Ławeczką</strong>, <strong>Budżetem</strong>, <strong>Wójtem</strong> i <strong>Plebanią</strong> przez 30 dni. Uważaj zarówno na zero (bunt), jak i na 100 (przesyt i korupcja!).
+        </p>
+        <div class="p-3.5 rounded-2xl bg-stone-50 dark:bg-slate-800/80 border border-stone-200 dark:border-slate-700">
+          <p class="font-bold text-stone-800 dark:text-slate-100 mb-1">Informacje o autorze</p>
+          <p>Autor: <strong>Damian Kita</strong></p>
+          <p class="mt-1">
+            Link:
+            <a href="https://linktr.ee/kitadamian" target="_blank" rel="noopener noreferrer"
+               class="font-semibold text-wilk-terracotta dark:text-wilk-nightAccent hover:underline break-all">
+              https://linktr.ee/kitadamian
+            </a>
+          </p>
+        </div>
+        <p class="text-xs text-stone-400 dark:text-slate-500">
+          Muzyka i efekty dźwiękowe są generowane w 100% na żywo przez Web Audio API – bez żadnych zewnętrznych plików MP3.
+        </p>
+      </div>
+      <button id="btn-modal-ok" type="button"
+        class="mt-5 w-full py-3 rounded-xl font-bold text-white bg-wilk-terracotta hover:bg-[#b24d29] dark:bg-wilk-nightAccent dark:text-slate-950 transition active:scale-95">
+        Zamknij
+      </button>
+    </div>
+  </div>
+
+  <!-- LOGIKA GRY + WEB AUDIO API -->
+  <script>
+    /*************************************************************************
+     * 1. SILNIK AUDIO (Web Audio API - proceduralna muzyka ludowa + SFX)
+     *************************************************************************/
+    const AudioEngine = {
+      ctx: null,
+      isMusicOn: false,
+      musicTimer: null,
+      step: 0,
+
+      // Inicjalizacja AudioContext (wymagana po kliknięciu użytkownika na iOS/Android)
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      // Delikatne kliknięcie przycisku
+      playClick() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.06);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      },
+
+      // Dźwięk monet (zmiana budżetu)
+      playCoin() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [987.77, 1318.51].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.08);
+          gain.gain.setValueAtTime(0.07, now + i * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.22);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now + i * 0.08);
+          osc.stop(now + i * 0.08 + 0.24);
+        });
+      },
+
+      // Dzwon kościelny (wydarzenia związane z plebanią)
+      playBell() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [330, 660, 990].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          const vol = idx === 0 ? 0.12 : 0.04;
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.2);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 1.25);
+        });
+      },
+
+      // Pozytywny akord (dobry wybór / wygrana)
+      playGood() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [392.00, 493.88, 587.33].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.05);
+          gain.gain.setValueAtTime(0.06, now + i * 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.05 + 0.35);
+          osc.connect(gain).connect(this.ctx.destination);
+          osc.start(now + i * 0.05);
+          osc.stop(now + i * 0.05 + 0.38);
+        });
+      },
+
+      // Zabawny niski dźwięk porażki
+      playBad() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.35);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+        osc.connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.42);
+      },
+
+      // Proceduralna, wesoła, lekko akordeonowa/ludowa melodia w tle (skala G-dur)
+      playFolkNote(freq, dur, isBass = false) {
+        if (!this.ctx || !this.isMusicOn) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        // Delikatny filtr dolnoprzepustowy daje ciepłe "akordeonowe" brzmienie
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = isBass ? 380 : 1200;
+
+        osc.type = isBass ? 'triangle' : 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+
+        const vol = isBass ? 0.045 : 0.022;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        osc.connect(filter).connect(gain).connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      },
+
+      startMusic() {
+        this.init();
+        if (this.isMusicOn) return;
+        this.isMusicOn = true;
+        this.updateMusicUI();
+
+        // Prosta, wpadająca w ucho ludowa polka (G-dur / D-dur)
+        const melody = [
+          392.0, 493.88, 587.33, 493.88, 440.0, 523.25, 587.33, 440.0,
+          392.0, 493.88, 587.33, 659.25, 587.33, 493.88, 440.0, 392.0
+        ];
+        const bass = [
+          196.0, 0, 146.83, 0, 164.81, 0, 146.83, 0,
+          196.0, 0, 196.0, 0, 146.83, 0, 196.0, 0
+        ];
+
+        this.musicTimer = setInterval(() => {
+          if (!this.isMusicOn) return;
+          const idx = this.step % melody.length;
+          if (melody[idx] > 0) this.playFolkNote(melody[idx], 0.22, false);
+          if (bass[idx] > 0) this.playFolkNote(bass[idx], 0.28, true);
+          this.step++;
+        }, 260);
+      },
+
+      stopMusic() {
+        this.isMusicOn = false;
+        if (this.musicTimer) {
+          clearInterval(this.musicTimer);
+          this.musicTimer = null;
+        }
+        this.updateMusicUI();
+      },
+
+      toggleMusic() {
+        if (this.isMusicOn) {
+          this.stopMusic();
+        } else {
+          this.startMusic();
+        }
+      },
+
+      updateMusicUI() {
+        const icon = document.getElementById('music-icon');
+        const label = document.getElementById('music-label');
+        if (this.isMusicOn) {
+          icon.textContent = '🎵';
+          if (label) label.textContent = 'Gra';
+        } else {
+          icon.textContent = '🔇';
+          if (label) label.textContent = 'Muzyka';
+        }
+      }
+    };
+
+    /*************************************************************************
+     * 2. BAZA 26 WYDARZEŃ INSPIROWANYCH KLIMATEM WILKOWYJ I "RANCZA"
+     *************************************************************************/
+    const EVENTS = [
+      {
+        category: 'Ławeczka',
+        icon: '🪑',
+        title: 'Spór o kultową ławeczkę',
+        desc: 'Ekipa spod sklepu alarmuje, że gmina chce przestawić ich ulubioną ławeczkę w cień za śmietnik, bo „psuje widok z urzędu”.',
+        choices: [
+          { text: 'Zostawić ławeczkę i dołożyć oparcie z poduszkami', effects: { people: 15, mayor: -10, money: -5 } },
+          { text: 'Przenieść za sklep zgodnie z planem wójta', effects: { people: -15, mayor: 12 } }
+        ]
+      },
+      {
+        category: 'Tradycja',
+        icon: '🍾',
+        title: 'Nowy rocznik lokalnego „Mamrota”',
+        desc: 'Sklepikarz przynosi próbkę najnowszego napoju regionalnego i pyta, czy może go reklamować jako „dumę Wilkowyj” podczas festynu.',
+        choices: [
+          { text: 'Zatwierdzić jako oficjalny produkt promocyjny!', effects: { people: 14, money: 10, church: -14 } },
+          { text: 'Zakazać reklamy i ogłosić miesiąc trzeźwości', effects: { people: -15, church: 15 } }
+        ]
+      },
+      {
+        category: 'Inwestycja',
+        icon: '🇺🇸',
+        title: 'Pomysł Amerykanki na agroturystykę',
+        desc: 'Lucy z dworku proponuje stworzenie szlaku rowerowego i warsztatów z pieczenia chleba dla turystów z Warszawy.',
+        choices: [
+          { text: 'Dofinansować projekt z kasy gminy', effects: { money: -12, people: 12, mayor: -5 } },
+          { text: 'Odrzucić „te obce fanaberie”', effects: { mayor: 10, people: -8, church: 5 } }
+        ]
+      },
+      {
+        category: 'Plebania',
+        icon: '⛪',
+        title: 'Remont dachu kościoła',
+        desc: 'Proboszcz zwraca się z uprzejmą prośbą o wsparcie renowacji dachu, bo podczas kazania kapie prosto na pierwsze ławki.',
+        choices: [
+          { text: 'Wyłożyć sporą dotację z budżetu gminy', effects: { money: -15, church: 18, mayor: -6 } },
+          { text: 'Zorganizować zbiórkę wśród mieszkańców', effects: { people: -6, church: 10 } },
+          { text: 'Odmówić – są ważniejsze dziury w drodze', effects: { church: -18, mayor: 8, money: 5 } }
+        ]
+      },
+      {
+        category: 'Urząd Gminy',
+        icon: '🏛️',
+        title: 'Kontrola z powiatu',
+        desc: 'Wójt w panice: rano przyjeżdża komisja sprawdzić faktury za „reprezentację i poczęstunek”. Prosi, żebyś pomógł schować kilka segregatorów.',
+        choices: [
+          { text: 'Pomóc wójtowi – liczy się lojalność', effects: { mayor: 16, money: -8, people: -10 } },
+          { text: 'Odmówić i pokazać prawdziwe dokumenty', effects: { mayor: -18, people: 12, money: 10 } }
+        ]
+      },
+      {
+        category: 'Sztuka',
+        icon: '🎨',
+        title: 'Tajemnicze malunki na przystanku',
+        desc: 'Kusy w przypływie weny ozdobił przystanek PKS abstrakcyjnym muralem. Młodzież zachwycona, starsze panie się żegnają.',
+        choices: [
+          { text: 'Zostawić jako atrakcję turystyczną', effects: { people: 8, church: -10, money: 6 } },
+          { text: 'Zamaltować szarą farbą na polecenie urzędu', effects: { mayor: 10, people: -12, money: -5 } }
+        ]
+      },
+      {
+        category: 'Kultura',
+        icon: '🎪',
+        title: 'Wielki Festyn Gminny',
+        desc: 'Czas na coroczne święto Wilkowyj! Potrzebna jest gwiazda wieczoru i nagrody w konkursie na najdłuższego ogórka.',
+        choices: [
+          { text: 'Wynająć zespół disco-polo z przytupem', effects: { money: -14, people: 18, church: -6 } },
+          { text: 'Zorganizować skromny koncert chóru parafialnego', effects: { money: -5, church: 14, people: -6 } }
+        ]
+      },
+      {
+        category: 'Media',
+        icon: '📺',
+        title: 'Telewizja przyjeżdża na wieś!',
+        desc: 'Ekipa reporterska chce nakręcić materiał o tym, jak w Wilkowyjach walczy się z nudą i bezrobociem. Kogo wpuścić przed kamerę?',
+        choices: [
+          { text: 'Oddać mikrofon chłopakom z ławeczki', effects: { people: 16, mayor: -14 } },
+          { text: 'Zabrać reporterów na wykład do dworku Lucy', effects: { people: 6, mayor: -4, money: 10 } },
+          { text: 'Wpuścić tylko wójta na tle nowego traktora', effects: { mayor: 15, people: -10 } }
+        ]
+      },
+      {
+        category: 'Drogi',
+        icon: '🚧',
+        title: 'Wielka dziura przy zakręcie',
+        desc: 'W dziurze na drodze powiatowej można już łowić ryby. Kierowcy tracą koła, a sołtys dostaje gorączki.',
+        choices: [
+          { text: 'Wylać nowy asfalt (drogo, ale na lata)', effects: { money: -16, people: 14, mayor: 6 } },
+          { text: 'Zasypać żwirem i postawić znak „Uwaga”', effects: { money: -4, people: -8, mayor: 4 } }
+        ]
+      },
+      {
+        category: 'Plebania',
+        icon: '🔔',
+        title: 'Wizyta Biskupa',
+        desc: 'Do parafii zjeżdża sam ksiądz biskup. Proboszcz prosi o wypożyczenie gminnego dywanu i godne przywitanie.',
+        choices: [
+          { text: 'Szykować wielkie powitanie i orkiestrę', effects: { church: 18, money: -10, mayor: 5 } },
+          { text: 'Powiedzieć, że gmina jest świecka', effects: { church: -18, people: -6, mayor: -4 } }
+        ]
+      },
+      {
+        category: 'Polityka',
+        icon: '🗳️',
+        title: 'Wybory na sołtysa',
+        desc: 'Stary sołtys idzie na emeryturę. Zaczynają się zakulisowe negocjacje, kto poprowadzi zebrania wiejskie.',
+        choices: [
+          { text: 'Poprzeć kandydata wójta', effects: { mayor: 15, people: -10 } },
+          { text: 'Poprzeć lokalną społeczniczkę polecaną przez Lucy', effects: { people: 15, mayor: -12 } }
+        ]
+      },
+      {
+        category: 'Edukacja',
+        icon: '💻',
+        title: 'Darmowe kursy angielskiego',
+        desc: 'Dworek organizuje kursy komputerowe i angielskiego dla mieszkańców. Ławeczka patrzy z przerażeniem na słowa „Wi-Fi” i „browser”.',
+        choices: [
+          { text: 'Wesprzeć projekt i samemu się zapisać', effects: { people: 10, money: -6, church: 4 } },
+          { text: 'Lepiej kupić węgiel do szkoły niż jakieś komputery', effects: { mayor: 8, money: 8, people: -6 } }
+        ]
+      },
+      {
+        category: 'Skandal',
+        icon: '🦢',
+        title: 'Gęsi wójta w ogrodzie proboszcza',
+        desc: 'Stado gęsi z posesji wójta stratowało grządki tulipanów na plebanii. Szykuje się otwarta wojna!',
+        choices: [
+          { text: 'Zaoferować mediacje przy kawie i serniku', effects: { church: 8, mayor: 8, money: -4 } },
+          { text: 'Stanąć po stronie proboszcza', effects: { church: 14, mayor: -14 } },
+          { text: 'Obrócić w żart podczas sesji rady', effects: { people: 12, mayor: -6, church: -8 } }
+        ]
+      },
+      {
+        category: 'Gospodarka',
+        icon: '🧀',
+        title: 'Lokalna serowarnia',
+        desc: 'Przedsiębiorcza rodzina chce otworzyć produkcję serów zagrodowych, ale potrzebuje ulgi w podatkach na start.',
+        choices: [
+          { text: 'Dać ulgę – kiedyś się zwróci!', effects: { money: -8, people: 14, mayor: 6 } },
+          { text: 'Nie ma ulg, budżet musi się spinać', effects: { money: 14, people: -12 } }
+        ]
+      },
+      {
+        category: 'Ławeczka',
+        icon: '🎸',
+        title: 'Wiejski zespół rockowy',
+        desc: 'Młodzi robią próby w stodole o 23:00. Starszyzna nie może spać, a fani z ławeczki tupią nóżką w rytm gitary.',
+        choices: [
+          { text: 'Udostępnić im salę w remizie OSP', effects: { people: 12, money: -6, church: -4 } },
+          { text: 'Wezwać dzielnicowego do ciszy nocnej', effects: { people: -12, church: 10, mayor: 5 } }
+        ]
+      },
+      {
+        category: 'Finanse',
+        icon: '💶',
+        title: 'Dotacja z Unii Europejskiej',
+        desc: 'Można zdobyć spore pieniądze na świetlicę wiejską, ale wniosek ma 140 stron i wymaga twardych załączników.',
+        choices: [
+          { text: 'Wynająć specjalistkę i napisać wniosek', effects: { money: 20, mayor: 10, people: 6 } },
+          { text: 'Zostawić to, bo za dużo biurokracji', effects: { money: -10, mayor: -10 } }
+        ]
+      },
+      {
+        category: 'Sport',
+        icon: '⚽',
+        title: 'Derby Wilkowyje vs. Sąsiednia Gmina',
+        desc: 'Mecz o honor gminy! Rywale podobno kupili sędziego, a nasza drużyna zapomniała butów na zmianę.',
+        choices: [
+          { text: 'Zafundować drużynie nowe stroje i napoje', effects: { money: -10, people: 16 } },
+          { text: 'Wystawić sędziego z naszego urzędu', effects: { mayor: 12, people: -8, church: -10 } }
+        ]
+      },
+      {
+        category: 'Plebania',
+        icon: '🕊️',
+        title: 'Ekumeniczny piknik pokojowy',
+        desc: 'Wikary proponuje wspólny piknik dla wszystkich mieszkańców – bez podziałów politycznych i bez kłótni o miedze.',
+        choices: [
+          { text: 'Gorąco poprzeć i pomóc w organizacji', effects: { church: 12, people: 10, money: -6 } },
+          { text: 'Wójt uważa, że to „kryptokampania” – odwołać', effects: { mayor: 10, church: -14, people: -8 } }
+        ]
+      },
+      {
+        category: 'Afera',
+        icon: '🐔',
+        title: 'Tajemniczy złodziej jajek',
+        desc: 'Z kurników na skraju wsi znikają jajka. Mieszkańcy oskarżają lisa, ale niektórzy patrzą krzywo na przyjezdnych.',
+        choices: [
+          { text: 'Ufundować oświetlenie uliczne', effects: { money: -10, people: 12, mayor: 6 } },
+          { text: 'Zorganizować nocną wartę z ławeczką', effects: { people: 8, church: -4 } }
+        ]
+      },
+      {
+        category: 'Urząd',
+        icon: '🚗',
+        title: 'Nowa limuzyna dla urzędu?',
+        desc: 'Wójt przekonuje, że jego stary samochód psuje wizerunek gminy i koniecznie trzeba wziąć w leasing coś „godnego”.',
+        choices: [
+          { text: 'Zgodzić się na zakup auta', effects: { mayor: 18, money: -18, people: -14 } },
+          { text: 'Kategorycznie zablokować wydatek', effects: { mayor: -16, money: 10, people: 12 } }
+        ]
+      },
+      {
+        category: 'Pogoda',
+        icon: '⛈️',
+        title: 'Oberwanie chmury i podtopienia',
+        desc: 'Wielka burza zalała piwnice i porwała kładkę nad strumykiem. Trzeba reagować błyskawicznie!',
+        choices: [
+          { text: 'Uruchomić rezerwę kryzysową i wezwać OSP', effects: { money: -15, people: 18, mayor: 8 } },
+          { text: 'Czekać aż woda sama opadnie', effects: { people: -18, mayor: -10 } }
+        ]
+      },
+      {
+        category: 'Kultura',
+        icon: '📚',
+        title: 'Biblioteka czy nowy bar?',
+        desc: 'W centrum wsi zwolnił się lokal po byłej poczcie. Trwają burzliwe dyskusje, co w nim otworzyć.',
+        choices: [
+          { text: 'Otworzyć bibliotekę z kawiarenką', effects: { people: 8, church: 8, money: -8 } },
+          { text: 'Wydzierżawić pod lokal gastronomiczny', effects: { money: 16, people: 6, church: -10 } }
+        ]
+      },
+      {
+        category: 'Plotki',
+        icon: '📰',
+        title: 'Nowa lokalna gazetka',
+        desc: 'Ktoś wydrukował pierwszy numer „Głosu Wilkowyj” i napisał w nim kilka niewygodnych prawd o radnych.',
+        choices: [
+          { text: 'Wykupić cały nakład, zanim ktoś przeczyta', effects: { mayor: 12, money: -8, people: -10 } },
+          { text: 'Bronić wolności słowa we wsi', effects: { people: 14, mayor: -14 } }
+        ]
+      },
+      {
+        category: 'Środowisko',
+        icon: '🌲',
+        title: 'Wycinka drzew przy rynku',
+        desc: 'Inwestor obiecuje wpłatę do budżetu, jeśli gmina pozwoli wyciąć trzy stare lipy pod nowy parking.',
+        choices: [
+          { text: 'Zgodzić się dla dobra parkingu i kasy', effects: { money: 15, people: -14, church: -6 } },
+          { text: 'Ochronić stare lipy – to symbol wsi!', effects: { people: 14, church: 8, money: -6 } }
+        ]
+      },
+      {
+        category: 'Ławeczka',
+        icon: '☕',
+        title: 'Dzień Sąsiada na rynku',
+        desc: 'Mieszkańcy wpadli na pomysł, by wystawić długi stół i przynieść domowe ciasta, pierogi i kompot.',
+        choices: [
+          { text: 'Wspomóc organizację z kasy sołeckiej', effects: { money: -7, people: 15, church: 8 } },
+          { text: 'Przekazać tylko uścisk dłoni z urzędu', effects: { people: -5, mayor: 4 } }
+        ]
+      },
+      {
+        category: 'Finał',
+        icon: '🎆',
+        title: 'Podsumowanie kadencji w Wilkowyjach',
+        desc: 'Cała wieś huczy od rozmów o Twoich decyzjach. Czas na ostatni gest przed wielkim głosowaniem zaufania.',
+        choices: [
+          { text: 'Podziękować ludziom i urządzić skromne ognisko', effects: { people: 10, church: 6, money: -5 } },
+          { text: 'Złożyć oficjalny raport wójtowi i proboszczowi', effects: { mayor: 8, church: 8, people: -4 } }
+        ]
+      }
+    ];
+
+    /*************************************************************************
+     * 3. STAN GRY I ELEMENTY DOM
+     *************************************************************************/
+    const MAX_DAYS = 30;
+    const STORAGE_BEST_KEY = 'wilkowyje_best_score_v1';
+    const STORAGE_THEME_KEY = 'wilkowyje_theme_v1';
+
+    let state = {
+      day: 1,
+      stats: { people: 50, money: 50, mayor: 50, church: 50 },
+      deck: [],
+      log: [],
+      isGameOver: false
+    };
+
+    // Referencje do ekranów i elementów UI
+    const screens = {
+      start: document.getElementById('screen-start'),
+      game: document.getElementById('screen-game'),
+      end: document.getElementById('screen-end')
+    };
+
+    const dom = {
+      dayCurrent: document.getElementById('day-current'),
+      dayMax: document.getElementById('day-max'),
+      dayBar: document.getElementById('day-progress-bar'),
+      startBest: document.getElementById('start-best-score'),
+      gameBest: document.getElementById('game-best-score'),
+      eventCard: document.getElementById('event-card'),
+      eventIcon: document.getElementById('event-icon'),
+      eventCategory: document.getElementById('event-category'),
+      eventTitle: document.getElementById('event-title'),
+      eventDesc: document.getElementById('event-desc'),
+      eventChoices: document.getElementById('event-choices'),
+      eventLog: document.getElementById('event-log'),
+      modalAbout: document.getElementById('modal-about'),
+      themeIcon: document.getElementById('theme-icon')
+    };
+
+    /*************************************************************************
+     * 4. ZARZĄDZANIE MOTYWEM (Dark/Light Mode + localStorage)
+     *************************************************************************/
+    function applyTheme(theme) {
+      const html = document.documentElement;
+      if (theme === 'dark') {
+        html.classList.add('dark');
+        dom.themeIcon.textContent = '☀️';
+      } else {
+        html.classList.remove('dark');
+        dom.themeIcon.textContent = '🌙';
+      }
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem(STORAGE_THEME_KEY);
+      if (saved === 'dark' || saved === 'light') {
+        applyTheme(saved);
+      } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        applyTheme('dark');
+      } else {
+        applyTheme('light');
+      }
+    }
+
+    /*************************************************************************
+     * 5. REKORD (localStorage)
+     *************************************************************************/
+    function getBestScore() {
+      return parseInt(localStorage.getItem(STORAGE_BEST_KEY) || '0', 10);
+    }
+
+    function saveBestScore(days) {
+      const current = getBestScore();
+      if (days > current) {
+        localStorage.setItem(STORAGE_BEST_KEY, String(days));
+        return days;
+      }
+      return current;
+    }
+
+    function refreshBestScoreUI() {
+      const best = getBestScore();
+      dom.startBest.textContent = best > 0
+        ? `🏆 Twój najlepszy wynik: ${best} / ${MAX_DAYS} dni`
+        : 'Najlepszy wynik: brak jeszcze zapisanych prób';
+      dom.gameBest.textContent = best;
+    }
+
+    /*************************************************************************
+     * 6. FUNKCJE ROZGRYWKI
+     *************************************************************************/
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function showScreen(name) {
+      Object.values(screens).forEach(s => {
+        s.classList.add('hidden');
+        s.classList.remove('flex');
+      });
+      screens[name].classList.remove('hidden');
+      screens[name].classList.add('flex');
+    }
+
+    function startGame() {
+      AudioEngine.init();
+      AudioEngine.playClick();
+
+      state = {
+        day: 1,
+        stats: { people: 50, money: 50, mayor: 50, church: 50 },
+        deck: shuffleArray(EVENTS),
+        log: [],
+        isGameOver: false
+      };
+
+      dom.dayMax.textContent = MAX_DAYS;
+      dom.eventLog.innerHTML = '<li class="italic text-stone-400 dark:text-slate-500">Rozpocząłeś nową kadencję w Wilkowyjach...</li>';
+      refreshBestScoreUI();
+      updateStatsUI();
+      updateDayUI();
+      renderCurrentEvent();
+      showScreen('game');
+    }
+
+    function updateDayUI() {
+      dom.dayCurrent.textContent = Math.min(state.day, MAX_DAYS);
+      const pct = Math.min(100, Math.round((state.day / MAX_DAYS) * 100));
+      dom.dayBar.style.width = `${pct}%`;
+    }
+
+    function updateStatsUI(deltas = {}) {
+      const keys = ['people', 'money', 'mayor', 'church'];
+      keys.forEach(key => {
+        const val = state.stats[key];
+        const valEl = document.getElementById(`stat-val-${key}`);
+        const barEl = document.getElementById(`stat-bar-${key}`);
+        const boxEl = document.getElementById(`stat-box-${key}`);
+
+        valEl.textContent = val;
+        barEl.style.width = `${Math.max(0, Math.min(100, val))}%`;
+
+        // Ostrzeżenie wizualne blisko 0 lub 100
+        if (val <= 20 || val >= 85) {
+          boxEl.classList.add('ring-2', 'ring-red-500/70');
+        } else {
+          boxEl.classList.remove('ring-2', 'ring-red-500/70');
+        }
+
+        // Animacja zmiany wartości (+ / -)
+        const d = deltas[key];
+        if (d) {
+          valEl.classList.remove('pulse-up', 'pulse-down');
+          void valEl.offsetWidth; // reset animacji
+          valEl.classList.add(d > 0 ? 'pulse-up' : 'pulse-down');
+
+          const badge = document.createElement('span');
+          badge.className = `floating-delta ${d > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`;
+          badge.textContent = d > 0 ? `+${d}` : `${d}`;
+          boxEl.appendChild(badge);
+          setTimeout(() => badge.remove(), 900);
+        }
+      });
+    }
+
+    function formatEffectsHint(effects) {
+      const map = { people: '🪑', money: '💰', mayor: '🏛️', church: '⛪' };
+      return Object.entries(effects)
+        .map(([k, v]) => `${map[k]} ${v > 0 ? '+' : ''}${v}`)
+        .join('  •  ');
+    }
+
+    function renderCurrentEvent() {
+      // Jeśli talia się skończy, przetasuj ponownie
+      if (state.deck.length === 0) {
+        state.deck = shuffleArray(EVENTS);
+      }
+      const ev = state.deck.pop();
+
+      // Efekt dźwiękowy dzwonu przy wydarzeniach z plebanii
+      if (ev.category === 'Plebania') {
+        AudioEngine.playBell();
+      }
+
+      // Animacja wejścia karty
+      dom.eventCard.classList.remove('animate-card-enter');
+      void dom.eventCard.offsetWidth;
+      dom.eventCard.classList.add('animate-card-enter');
+
+      dom.eventIcon.textContent = ev.icon;
+      dom.eventCategory.textContent = ev.category;
+      dom.eventTitle.textContent = ev.title;
+      dom.eventDesc.textContent = ev.desc;
+
+      dom.eventChoices.innerHTML = '';
+      ev.choices.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'w-full text-left p-4 rounded-2xl border border-stone-200 dark:border-slate-600 bg-stone-50 hover:bg-amber-50 dark:bg-slate-800/80 dark:hover:bg-slate-700/90 transition transform active:scale-[0.98] flex flex-col gap-1';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'font-bold text-sm sm:text-base text-stone-800 dark:text-slate-100';
+        titleSpan.textContent = choice.text;
+
+        const hintSpan = document.createElement('span');
+        hintSpan.className = 'text-xs font-semibold text-stone-500 dark:text-amber-300/90';
+        hintSpan.textContent = formatEffectsHint(choice.effects);
+
+        btn.appendChild(titleSpan);
+        btn.appendChild(hintSpan);
+
+        btn.addEventListener('click', () => handleChoice(ev, choice));
+        dom.eventChoices.appendChild(btn);
+      });
+    }
+
+    function addLogEntry(day, eventTitle, choiceText) {
+      state.log.unshift({ day, eventTitle, choiceText });
+      if (state.log.length > 8) state.log.pop();
+
+      dom.eventLog.innerHTML = '';
+      state.log.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'border-b border-stone-100 dark:border-slate-800 pb-1.5 last:border-0';
+        li.innerHTML = `<span class="font-bold text-wilk-terracotta dark:text-wilk-nightAccent">Dzień ${item.day}:</span> ${item.eventTitle} — <span class="italic">„${item.choiceText}”</span>`;
+        dom.eventLog.appendChild(li);
+      });
+    }
+
+    function checkEndCondition() {
+      const s = state.stats;
+      if (s.people <= 0) return { win: false, rank: 'Wróg Publiczny Ławeczki', icon: '🪑', reason: 'Mieszkańcy stracili do Ciebie cierpliwość. Pod sklepem zapadła cisza, a na Twoim płocie zawisł napis „Wracaj do miasta!”.' };
+      if (s.people >= 100) return { win: false, rank: 'Ofiara Własnej Popularności', icon: '🥳', reason: 'Ławeczka uznała, że jesteś „swój chłop” i urządziła tak huczną biesiadę, że przez tydzień nikt w gminie nie przyszedł do pracy!' };
+      if (s.money <= 0) return { win: false, rank: 'Bankrut Wilkowyj', icon: '💸', reason: 'W kasie gminy hula wiatr i dwie ćmy. Komornik właśnie zarekwirował wójtowi faks i ostatni krzak bzu.' };
+      if (s.money >= 100) return { win: false, rank: 'Szemrany Finansista', icon: '🤑', reason: 'W budżecie zebrało się za dużo podejrzanej gotówki. Centralne biuro już puka do drzwi urzędu gminy!' };
+      if (s.mayor <= 0) return { win: false, rank: 'Wygnaniec z Urzędu', icon: '🏛️', reason: 'Wójt dostał od Twoich pomysłów takiego ciśnienia, że podpisał dekret o Twoim natychmiastowym odwołaniu.' };
+      if (s.mayor >= 100) return { win: false, rank: 'Prawa Ręka Aparatu', icon: '🎩', reason: 'Zostałeś tak bardzo pupilkiem wójta, że powiat przejął gminę w obawie przed „lokalnym układem”.' };
+      if (s.church <= 0) return { win: false, rank: 'Z Ambony Wyklęty', icon: '⛪', reason: 'Niedzielne kazanie było w całości o Tobie – i niestety nie były to pochwały. Nawet babcie na rynku odwracają wzrok.' };
+      if (s.church >= 100) return { win: false, rank: 'Nowy Zakrystian', icon: '😇', reason: 'Plebania tak Cię pokochała, że zamiast rządzić gminą, dostałeś stały etat przy dzwonach i organach.' };
+
+      if (state.day > MAX_DAYS) {
+        return {
+          win: true,
+          rank: 'Wielki Społecznik Wilkowyj',
+          icon: '🏆',
+          reason: 'Brawo! Przetrwałeś pełne 30 dni w Wilkowyjach, godząc ogień z wodą, wójta z proboszczem i ławeczkę z budżetem. Mieszkańcy chcą postawić Ci skromną ławeczkę pamiątkową!'
+        };
+      }
+      return null;
+    }
+
+    function handleChoice(ev, choice) {
+      if (state.isGameOver) return;
+
+      // Dźwięk adekwatny do skutku
+      if (choice.effects.money) {
+        AudioEngine.playCoin();
+      } else if (Object.values(choice.effects).reduce((a, b) => a + b, 0) >= 0) {
+        AudioEngine.playGood();
+      } else {
+        AudioEngine.playClick();
+      }
+
+      // Zastosuj zmiany wskaźników (clamp 0-100)
+      Object.entries(choice.effects).forEach(([key, delta]) => {
+        state.stats[key] = Math.max(0, Math.min(100, state.stats[key] + delta));
+      });
+
+      addLogEntry(state.day, ev.title, choice.text);
+      updateStatsUI(choice.effects);
+
+      // Sprawdź koniec gry
+      const result = checkEndCondition();
+      if (result) {
+        finishGame(result);
+        return;
+      }
+
+      // Kolejny dzień
+      state.day++;
+      const winCheck = checkEndCondition();
+      if (winCheck) {
+        finishGame(winCheck);
+        return;
+      }
+
+      updateDayUI();
+      renderCurrentEvent();
+    }
+
+    function finishGame(result) {
+      state.isGameOver = true;
+      const daysSurvived = result.win ? MAX_DAYS : state.day;
+      const best = saveBestScore(daysSurvived);
+
+      if (result.win) {
+        AudioEngine.playGood();
+      } else {
+        AudioEngine.playBad();
+      }
+
+      document.getElementById('end-icon').textContent = result.icon;
+      const badge = document.getElementById('end-badge');
+      badge.textContent = result.win ? 'Zwycięstwo!' : 'Koniec gry';
+      badge.className = result.win
+        ? 'inline-block px-3 py-1 mb-3 rounded-full text-xs font-bold uppercase tracking-wide bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+        : 'inline-block px-3 py-1 mb-3 rounded-full text-xs font-bold uppercase tracking-wide bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
+
+      document.getElementById('end-rank').textContent = result.rank;
+      document.getElementById('end-reason').textContent = result.reason;
+      document.getElementById('end-days').textContent = daysSurvived;
+      document.getElementById('end-best').textContent = best;
+
+      showScreen('end');
+    }
+
+    /*************************************************************************
+     * 7. OBSŁUGA ZDARZEŃ UI (Kliknięcia, modal, audio, motyw)
+     *************************************************************************/
+    function openModal() {
+      AudioEngine.init();
+      AudioEngine.playClick();
+      dom.modalAbout.classList.remove('hidden');
+      dom.modalAbout.classList.add('flex');
+    }
+
+    function closeModal() {
+      AudioEngine.playClick();
+      dom.modalAbout.classList.add('hidden');
+      dom.modalAbout.classList.remove('flex');
+    }
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+
+    document.getElementById('btn-music').addEventListener('click', () => {
+      AudioEngine.toggleMusic();
+    });
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      AudioEngine.init();
+      AudioEngine.playClick();
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(isDark ? 'light' : 'dark');
+    });
+
+    document.getElementById('btn-about').addEventListener('click', openModal);
+    document.getElementById('btn-start-about').addEventListener('click', openModal);
+    document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+    document.getElementById('btn-modal-ok').addEventListener('click', closeModal);
+    dom.modalAbout.addEventListener('click', (e) => {
+      if (e.target === dom.modalAbout) closeModal();
+    });
+
+    // Inicjalizacja na start
+    initTheme();
+    refreshBestScoreUI();
+  </script>
+</body>
+</html>
